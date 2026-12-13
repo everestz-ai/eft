@@ -1,3 +1,7 @@
+## 0.1.1
+
+- File tree with lazy rendering
+
 ## 0.1.0
 
 - Initial release of `eft`: `buildFileTree`, `visibleFileRows`,
