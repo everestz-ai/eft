@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eft/eft.dart';
 import 'package:evicons/evicons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +39,15 @@ class _ExamplePageState extends State<ExamplePage> {
   var _showDrawer = true;
   String? _opened;
 
-  late final Future<FileTree> _tree = loadExampleTree();
+  late final Future<FileTree> _tree = _loadTree();
+
+  Future<FileTree> _loadTree() async {
+    final tree = await loadExampleTree();
+    // Warm the tree's own icons (generic + per-name) without delaying
+    // the first frame; rows paint them as soon as they appear.
+    unawaited(preloadFileTreeIcons(tree));
+    return tree;
+  }
 
   @override
   Widget build(BuildContext context) {

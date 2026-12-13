@@ -53,6 +53,18 @@ void main() {
     expect(tree.nodes.first.name, 'lib');
   });
 
+  test('loadFileTreeInIsolate builds the same tree', () async {
+    final expected = await loadFileTree(root.path, useGit: false);
+    final actual = await loadFileTreeInIsolate(root.path, useGit: false);
+    expect(
+      actual.files.map((file) => file.path),
+      expected.files.map((file) => file.path),
+    );
+    expect(actual.nodes.map((node) => node.path), [
+      for (final node in expected.nodes) node.path,
+    ]);
+  });
+
   test('git listing respects .gitignore', () async {
     if (!await _gitAvailable()) return;
 

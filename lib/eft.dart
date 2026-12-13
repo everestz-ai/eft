@@ -18,3 +18,4 @@ export 'src/file_tree.dart';
 export 'src/file_tree_drawer.dart';
 export 'src/file_tree_split.dart';
 export 'src/file_tree_view.dart';
+export 'src/preload.dart';

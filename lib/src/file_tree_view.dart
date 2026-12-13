@@ -23,9 +23,9 @@ typedef FileIconBuilder = Widget? Function(BuildContext context, FileNode node);
 /// Rebuilds are kept to a minimum: theme-derived styles are resolved once
 /// for the whole view (not once per row), hovering a row repaints only its
 /// background, and a row widget is reused verbatim while its node, position
-/// and the view's callbacks/styles are unchanged. Passing stable callbacks
-/// (method tear-offs) instead of fresh closures lets unchanged rows skip
-/// rebuilding entirely when the parent rebuilds.
+/// and the view's styles are unchanged. Tap callbacks are dispatched
+/// through stable internal handlers, so passing inline closures does not
+/// invalidate cached rows; changing [iconBuilder] still does.
 class FileTreeView extends StatefulWidget {
   const new({
     required this.rows,
@@ -66,19 +66,23 @@ class FileTreeView extends StatefulWidget {
   State<FileTreeView> createState() => _FileTreeViewState();
 }
 
+/// Cache identity for one rendered row. A path alone is not unique: a file
+/// and a folder can share it, and the same file can be rendered as a tree
+/// row or a search row (different depth/detail). Keying on all of that
+/// keeps simultaneous variants from evicting each other.
+typedef _RowCacheKey = ({
+  String path,
+  bool isDirectory,
+  int depth,
+  bool expanded,
+  String? detail,
+  bool pressable,
+});
+
 class _CachedRow {
-  const new({
-    required this.node,
-    required this.depth,
-    required this.expanded,
-    required this.detail,
-    required this.widget,
-  });
+  const new({required this.node, required this.widget});
 
   final FileNode node;
-  final int depth;
-  final bool expanded;
-  final String? detail;
   final Widget widget;
 }
 
@@ -96,16 +100,19 @@ class _FileTreeViewState extends State<FileTreeView> {
   Color _hoverColor = const Color(0x00000000);
   Color _muted = const Color(0x00000000);
 
-  /// Row widgets by node path, reused while still valid. Insertion order
+  /// Row widgets by variant, reused while still valid. Insertion order
   /// doubles as the LRU queue (hits re-insert at the end).
-  final _rowCache = <String, _CachedRow>{};
+  final _rowCache = <_RowCacheKey, _CachedRow>{};
 
   /// Indent padding grows with depth only, so cache it per depth.
   final _paddingByDepth = <int, EdgeInsetsGeometry>{};
 
   /// Inputs the cached rows and resolved styles were built from.
-  ValueChanged<FileNode>? _builtOnToggle;
-  ValueChanged<FileNode>? _builtOnOpenFile;
+  ///
+  /// Tap callbacks are not among them: rows call the stable [_toggle] and
+  /// [_open] dispatchers below, which read the current widget handlers at
+  /// tap time. A parent rebuild that passes a fresh closure therefore
+  /// leaves every cached row valid.
   FileIconBuilder? _builtIconBuilder;
   Color? _builtHoverColor;
   TextStyle? _builtTextStyle;
@@ -143,30 +150,34 @@ class _FileTreeViewState extends State<FileTreeView> {
 
   /// Drops cached rows when anything they captured has changed, and
   /// re-resolves the shared styles when the theme or a style input did.
-  /// Callbacks compare by equality: tear-offs of the same method are
-  /// equal, fresh closures are not (which safely falls back to
-  /// rebuilding).
+  ///
+  /// Callback identity is deliberately ignored: rows dispatch through
+  /// stable tear-offs, so inline closures from a rebuilding parent no
+  /// longer flush the cache. A change to [FileTreeView.iconBuilder] does
+  /// invalidate it, because the custom icon is baked into the row.
   void _syncInputs() {
-    final handlersChanged =
-        _builtOnToggle != widget.onToggle ||
-        _builtOnOpenFile != widget.onOpenFile ||
-        _builtIconBuilder != widget.iconBuilder;
+    final iconsChanged = _builtIconBuilder != widget.iconBuilder;
     final stylesChanged =
         _builtHoverColor != widget.hoverColor ||
         _builtTextStyle != widget.textStyle ||
         _builtDetailStyle != widget.detailStyle;
-    if (!_built || _stylesDirty || handlersChanged || stylesChanged) {
+    if (!_built || _stylesDirty || iconsChanged || stylesChanged) {
       _rowCache.clear();
     }
     if (_stylesDirty || stylesChanged) _resolveStyles();
-    _builtOnToggle = widget.onToggle;
-    _builtOnOpenFile = widget.onOpenFile;
     _builtIconBuilder = widget.iconBuilder;
     _builtHoverColor = widget.hoverColor;
     _builtTextStyle = widget.textStyle;
     _builtDetailStyle = widget.detailStyle;
     _built = true;
   }
+
+  /// Stable tap dispatchers handed to every row. They read the current
+  /// widget handlers at tap time, so cached rows stay valid across parent
+  /// rebuilds regardless of callback identity.
+  void _toggle(FileNode node) => widget.onToggle?.call(node);
+
+  void _open(FileNode node) => widget.onOpenFile?.call(node);
 
   EdgeInsetsGeometry _paddingFor(int depth) => _paddingByDepth.putIfAbsent(
     depth,
@@ -175,24 +186,32 @@ class _FileTreeViewState extends State<FileTreeView> {
 
   Widget _rowFor(FileTreeRow row) {
     final node = row.node;
-    final cached = _rowCache[node.path];
-    if (cached != null &&
-        identical(cached.node, node) &&
-        cached.depth == row.depth &&
-        cached.expanded == row.expanded &&
-        cached.detail == row.detail) {
+    final pressable =
+        (node.isDirectory ? widget.onToggle : widget.onOpenFile) != null;
+    final key = (
+      path: node.path,
+      isDirectory: node.isDirectory,
+      depth: row.depth,
+      expanded: row.expanded,
+      detail: row.detail,
+      pressable: pressable,
+    );
+    final cached = _rowCache[key];
+    if (cached != null && identical(cached.node, node)) {
       // Refresh LRU position; returning the identical widget lets the
       // element skip rebuilding this row altogether.
-      _rowCache.remove(node.path);
-      _rowCache[node.path] = cached;
+      _rowCache.remove(key);
+      _rowCache[key] = cached;
       return cached.widget;
     }
 
     final built = _FileTreeRow(
-      key: ValueKey<String>(node.path),
+      // A path can name both a file and a folder; the kind belongs in
+      // the element key so the two never share state.
+      key: ValueKey<(String, bool)>((node.path, node.isDirectory)),
       row: row,
-      onToggle: widget.onToggle,
-      onOpenFile: widget.onOpenFile,
+      onToggle: widget.onToggle == null ? null : _toggle,
+      onOpenFile: widget.onOpenFile == null ? null : _open,
       iconBuilder: widget.iconBuilder,
       nameStyle: node.name.startsWith('.') ? _hiddenNameStyle : _nameStyle,
       detailStyle: _detailStyle,
@@ -200,13 +219,7 @@ class _FileTreeViewState extends State<FileTreeView> {
       muted: _muted,
       padding: _paddingFor(row.depth),
     );
-    _rowCache[node.path] = _CachedRow(
-      node: node,
-      depth: row.depth,
-      expanded: row.expanded,
-      detail: row.detail,
-      widget: built,
-    );
+    _rowCache[key] = _CachedRow(node: node, widget: built);
     if (_rowCache.length > _maxCachedRows) {
       _rowCache.remove(_rowCache.keys.first);
     }
@@ -228,9 +241,9 @@ class _FileTreeViewState extends State<FileTreeView> {
   }
 }
 
-/// One row. Stateless: tap handling is derived from the stable
-/// [onToggle]/[onOpenFile] callbacks instead of a fresh closure per row,
-/// and hover state lives in [_HoverBackground] below.
+/// One row. Stateless: tap handling goes through the view's stable
+/// dispatchers rather than capturing the caller's current callback, and
+/// hover state lives in [_HoverBackground] below.
 class _FileTreeRow extends StatelessWidget {
   const new({
     required this.row,

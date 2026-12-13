@@ -30,8 +30,9 @@ without blocking a frame. No state-management package is needed.
   `loadFileTree()` — that one pulls in `dart:io`, so it is
   desktop/IO only and must never ship in web code (see
   "Web / conditional imports" below).
-- The package was renamed from `efv` to `eft` in 0.2.0. Always use
-  `package:eft/...` imports, never `package:efv/...`.
+- The package name is `eft`; older material may still use the previous
+  `efv` name. Always use `package:eft/...` imports, never
+  `package:efv/...`.
 
 ## Install
 
@@ -99,8 +100,8 @@ class _ProjectPageState extends State<ProjectPage> {
   String _diskPath(FileNode node) =>
       p.joinAll([widget.root, ...node.path.split('/')]);
 
-  // Pass method tear-offs like this (not fresh closures) so
-  // unchanged rows can skip rebuilding — a performance feature.
+  // Method tear-offs are a fine habit, but inline closures are also
+  // safe: tap callbacks dispatch through the view's stable handlers.
   void _openFile(FileNode node) =>
       setState(() => _openedPath = _diskPath(node));
 
@@ -162,8 +163,10 @@ Key points:
   `git ls-files` (respects `.gitignore`, includes untracked files);
   outside a repo or without git it walks the folder, always skipping
   `.git` but *not* `.gitignore`. Pass `useGit: false` to force the walk.
-- For very large trees, `eft/io.dart` recommends loading from a
-  background isolate, e.g. `Isolate.run(() => loadFileTree(root))`.
+- For very large trees, use `loadFileTreeInIsolate(root)` from
+  `eft/io.dart` to run the listing and tree build on a background
+  isolate. For small directories, prefer `loadFileTree` — spawning an
+  isolate costs more than it saves there.
 - Replace `_openFile`'s body with whatever opening a file means in
   your app (editor tab, external app, preview pane) — always via
   the joined `_diskPath(node)`, never `node.path` alone.
@@ -283,7 +286,17 @@ simply not pressable.
 
 Default icons come from `evicons`, resolved by file/folder name
 (folders use their open variant while expanded). To warm them so
-they paint in the first frame, preload before `runApp`:
+they paint in the first frame, preload once the tree is available:
+
+```dart
+final tree = await loadFileTree(root);
+await preloadFileTreeIcons(tree); // every distinct icon, both folder states
+```
+
+For rows without a whole tree, `preloadFileIcons(nodes)` takes any
+node iterable (for example `[for (final row in visibleFileRows(...))
+row.node]`). It is also fine to fire and forget (`unawaited(...)`).
+The five generic icons can be warmed even earlier, before `runApp`:
 
 ```dart
 Future<void> main() async {
@@ -295,9 +308,9 @@ Future<void> main() async {
 
 `iconBuilder: (context, node) => ...` overrides the type icon
 (return `null` for the default; folders keep their chevron either
-way). Builders must be pure for a given node: rows are reused
-while inputs are unchanged, so a builder reading mutable external
-state may not re-run when you expect.
+way). Keep the builder stable: rows are reused while inputs are
+unchanged, and a new builder identity rebuilds them. Builders must be
+pure for a given node.
 
 ## Layout rules that bite everyone
 
@@ -355,9 +368,10 @@ body is given.
 
 - Store load futures in state (`late final`), never create them
   in `build()`.
-- Pass stable callbacks — method tear-offs (`_openFile`) instead
-  of fresh closures — so unchanged rows skip rebuilding. Correctness
-  works either way; speed doesn't.
+- Tap callbacks are dispatched through stable internal handlers, so
+  inline `onOpenFile`/`onToggle` closures no longer invalidate cached
+  rows. Keep `iconBuilder` stable (a new builder identity rebuilds
+  rows) and return pure widgets from it.
 - Expansion sets and trees are compared by identity: assign a new
   set/tree instance to refresh; in-place mutation is invisible.
 - `FileTreeDrawer` requires a `MaterialApp` ancestor (theme, text
@@ -371,8 +385,8 @@ body is given.
 2. Check their `pubspec.yaml` and existing imports first; reuse
    their Material flavour (`material_ui` here) instead of mixing.
 3. Pick the smallest recipe above, write the integration in their
-   code style, keeping the load future in state and callbacks as
-   tear-offs.
+   code style, keeping the load future in state and `iconBuilder`
+   stable (tap callbacks may be inline closures).
 4. Verify: `flutter analyze`, then run the app (or
    `flutter test`) and exercise expand/collapse, search (wait for
    the 80 ms debounce in tests — pump ≥100 ms after entering
@@ -407,7 +421,7 @@ MaterialApp(
 | Web build fails on `dart:io` | `eft/io.dart` imported unconditionally | Conditional import with a `buildFileTree` stub (above) |
 | Expanding/collapsing does nothing | Expanded set mutated in place, or same tree instance reused | Assign a new set (`union`/`difference`); rebuild the `FileTree` for new data |
 | Search results laggy/empty while typing | 80 ms debounce; literal substring matching | Wait out the debounce; query is not regex/fuzzy |
-| Icons pop in on first frame | Async icon decode | `EvIconCache.instance.preload(EvIconCache.common)` in `main()` (above) |
+| Icons pop in on first frame | Async icon decode | `preloadFileTreeIcons(tree)` once the tree loads (or `EvIconCache.instance.preload(EvIconCache.common)` in `main()`) |
 | Tree ignores `.gitignore` | Loader fell back to directory walk (not a git repo, no git, or `useGit: false`) | Run inside a git repo with git available, or filter paths yourself before `buildFileTree` |
 | Drawer clipped on narrow windows | Minimums total 480px by default | Lower `minChildExtent`/`minDrawerExtent`, or accept the designed clipping |
 | Drawer on the wrong side | Split puts it on the right (LTR) | Compose a custom `Row` for a left sidebar |
@@ -415,11 +429,13 @@ MaterialApp(
 ## API quick reference
 
 From `package:eft/eft.dart`: `buildFileTree`, `visibleFileRows`,
-`searchFileTree`, `FileTree`, `FileNode`, `FileTreeRow`,
-`FileTreeView`, `FileTreeDrawer`, `FileTreeSplit`, `FileIconBuilder`.
+`searchFileTree`, `preloadFileIcons`, `preloadFileTreeIcons`,
+`FileTree`, `FileNode`, `FileTreeRow`, `FileTreeView`, `FileTreeDrawer`,
+`FileTreeSplit`, `FileIconBuilder`.
 
 From `package:eft/io.dart` (IO only): `loadFileTree(root,
-{useGit = true})`, `gitFilePaths(root)`, `listFilePaths(root)`.
+{useGit = true})`, `loadFileTreeInIsolate(root, {useGit = true})`,
+`gitFilePaths(root)`, `listFilePaths(root)`.
 
 The runnable `example/` app in this repo is the reference
 integration — when in doubt, mirror it.

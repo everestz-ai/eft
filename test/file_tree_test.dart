@@ -35,6 +35,11 @@ void main() {
     expect(tree.files.every((file) => file.children.isEmpty), isTrue);
   });
 
+  test('duplicate and trailing slashes collapse like posix split', () {
+    final tree = buildFileTree(['a//b', 'a/b/', 'a/c/']);
+    expect(tree.files.map((file) => file.path), ['a/b', 'a/c']);
+  });
+
   test('rows descend only into open folders', () {
     final rows = visibleFileRows(tree.nodes, const {'lib', 'lib/src/widgets'});
     expect(names(rows), [

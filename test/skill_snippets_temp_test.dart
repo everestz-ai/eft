@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 class _Page extends StatefulWidget {
-  const _Page({required this.root, required this.treeFuture});
+  const new({required this.root, required this.treeFuture});
 
   final String root;
   final Future<FileTree> treeFuture;
@@ -38,8 +38,7 @@ class _PageState extends State<_Page> {
                 future: _tree,
                 builder: (context, snapshot) => FileTreeDrawer(
                   tree: snapshot.data,
-                  isLoading:
-                      snapshot.connectionState != ConnectionState.done,
+                  isLoading: snapshot.connectionState != ConnectionState.done,
                   error: snapshot.error,
                   onOpenFile: _openFile,
                   action: IconButton(
@@ -82,14 +81,17 @@ void main() {
     File(p.join(root.path, 'lib', 'main.dart')).writeAsStringSync('');
     File(p.join(root.path, 'README.md')).writeAsStringSync('');
 
-    final future = loadFileTree(root.path, useGit: false);
-    await tester.runAsync(() => future);
+    final tree = await tester.runAsync(
+      () => loadFileTree(root.path, useGit: false),
+    );
 
     tester.view.physicalSize = const Size(1000, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(home: _Page(root: root.path, treeFuture: future)),
+      MaterialApp(
+        home: _Page(root: root.path, treeFuture: Future.syncValue(tree!)),
+      ),
     );
     await tester.pump();
     await tester.pump();

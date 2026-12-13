@@ -1,7 +1,7 @@
 name: eft_example
 description: Demo app for the eft file tree package.
 publish_to: none
-version: 0.1.0+1
+version: 0.1.0
 
 environment:
   sdk: ^3.14.0

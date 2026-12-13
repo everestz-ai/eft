@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:eft/src/file_tree.dart';
 import 'package:path/path.dart' as p;
@@ -25,6 +26,17 @@ Future<FileTree> loadFileTree(String root, {bool useGit = true}) async {
       ? await gitFilePaths(root) ?? await listFilePaths(root)
       : await listFilePaths(root);
   return buildFileTree(entries);
+}
+
+/// [loadFileTree] on a background isolate.
+///
+/// Listing a large directory and building its tree are both CPU/IO work
+/// that can otherwise span several frames. This runs the whole load off
+/// the calling isolate and sends back the finished [FileTree]. For small
+/// directories the isolate spawn costs more than it saves, so prefer
+/// [loadFileTree] there.
+Future<FileTree> loadFileTreeInIsolate(String root, {bool useGit = true}) {
+  return Isolate.run(() => loadFileTree(root, useGit: useGit));
 }
 
 /// The paths [loadFileTree] would build from, without building the tree.
