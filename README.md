@@ -13,6 +13,8 @@ cache — Material widgets via `material_ui`, and `path`. No
 state-management package required, and it comes with an optional
 git-aware loader for listing a directory.
 
+![eft searchable file tree in action](assets/eft.gif)
+
 ```dart
 import 'package:eft/eft.dart';
 import 'package:eft/io.dart'; // desktop/io only: loadFileTree()
