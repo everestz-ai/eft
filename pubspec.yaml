@@ -1,8 +1,7 @@
 name: eft
 description: >-
-  A fast, searchable file tree for Flutter: build a tree from a list of
-  paths, render only the visible rows, and search thousands of files
-  without blocking a frame. Optional directory/git loading included.
+  A fast, searchable Flutter file tree with lazy rendering, instant path search,
+  and optional directory and Git integration.
 version: 0.1.0
 
 homepage: https://github.com/everestz-ai/eft
