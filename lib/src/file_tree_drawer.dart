@@ -16,6 +16,11 @@ import 'package:material_ui/material_ui.dart';
 /// folder matches (see [searchFileTree]). Requires a [MaterialApp] ancestor
 /// for its text field.
 class FileTreeDrawer extends StatefulWidget {
+  /// Creates a searchable drawer that opens files through [onOpenFile].
+  ///
+  /// The tree starts from [initialExpanded] and is otherwise uncontrolled
+  /// unless [expanded] is given; see the class documentation for loading
+  /// and search behavior.
   const new({
     required this.onOpenFile,
     this.tree,
@@ -39,6 +44,8 @@ class FileTreeDrawer extends StatefulWidget {
   /// The tree to show; null while loading or after an [error].
   final FileTree? tree;
 
+  /// Whether the caller is loading the tree; pass true while work is in
+  /// flight.
   final bool isLoading;
 
   /// Non-null (with a null [tree]) shows [errorMessage] instead of loading.
@@ -59,16 +66,27 @@ class FileTreeDrawer extends StatefulWidget {
   /// Expanded folders to start with when uncontrolled.
   final Set<String> initialExpanded;
 
+  /// Builds a file row's type icon; null uses the `evicons` default.
+  /// See [FileIconBuilder] for the reuse expectations.
   final FileIconBuilder? iconBuilder;
 
+  /// Hint shown in the search field while it is empty.
   final String searchHintText;
+
+  /// Shown when [tree] is loaded and contains no files.
   final String emptyMessage;
+
+  /// Shown when a search returns no matches.
   final String noMatchesMessage;
+
+  /// Shown instead of [loadingWidget] when [error] is non-null.
   final String errorMessage;
 
   /// Shown in place of the tree while [tree] is null and there is no error.
   final Widget? loadingWidget;
 
+  /// Background of the whole pane. Defaults to the theme's
+  /// `surfaceContainerLow`.
   final Color? backgroundColor;
 
   /// Decoration for the search field; defaults to a borderless hint.

@@ -4,6 +4,10 @@ import 'package:path/path.dart' as p;
 /// One file or folder in a [FileTree].
 @immutable
 class FileNode {
+  /// Creates a node for [name] at slash-separated relative [path].
+  ///
+  /// A folder has [isDirectory] true and its [children] in display order;
+  /// a file has no children.
   const new({
     required this.name,
     required this.path,
@@ -17,6 +21,7 @@ class FileNode {
   /// Slash-separated, relative to the tree's root.
   final String path;
 
+  /// Whether this node is a folder.
   final bool isDirectory;
 
   /// This folder's entries, folders first then files, each sorted by name.
@@ -50,6 +55,9 @@ class FileNode {
 
 /// A tree of files, and every file in tree order for searching.
 class FileTree {
+  /// Creates a tree from its root [nodes] and flat [files] list.
+  ///
+  /// Most callers use [buildFileTree], which fills both in tree order.
   const new({required this.nodes, required this.files});
 
   /// An empty tree, for when there is nothing to show yet.

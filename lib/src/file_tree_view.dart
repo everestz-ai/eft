@@ -27,6 +27,11 @@ typedef FileIconBuilder = Widget? Function(BuildContext context, FileNode node);
 /// through stable internal handlers, so passing inline closures does not
 /// invalidate cached rows; changing [iconBuilder] still does.
 class FileTreeView extends StatefulWidget {
+  /// Creates a virtualized list of the flattened [rows].
+  ///
+  /// Folders tap through [onToggle], files through [onOpenFile]. Row
+  /// appearance is tuned with [rowExtent], [padding], [hoverColor],
+  /// [textStyle], [detailStyle], and [iconBuilder].
   const new({
     required this.rows,
     this.onToggle,
@@ -40,16 +45,29 @@ class FileTreeView extends StatefulWidget {
     super.key,
   });
 
+  /// Default height of one row, in logical pixels.
   static const double defaultRowExtent = 28;
 
+  /// The flattened rows to display, from [visibleFileRows] or
+  /// [searchFileTree].
   final List<FileTreeRow> rows;
+
+  /// Called with the folder node when a folder row is tapped; null makes
+  /// folder rows unpressable.
   final ValueChanged<FileNode>? onToggle;
+
+  /// Called with the file node when a file row is tapped; null makes file
+  /// rows unpressable.
   final ValueChanged<FileNode>? onOpenFile;
+
+  /// Builds custom type icons. Defaults to the `evicons` icon resolved from
+  /// each node's name; see [FileIconBuilder].
   final FileIconBuilder? iconBuilder;
 
   /// Height of one row.
   final double rowExtent;
 
+  /// Inset around the whole list.
   final EdgeInsetsGeometry padding;
 
   /// Row background while hovered. Defaults to a translucent

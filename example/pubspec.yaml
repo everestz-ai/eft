@@ -13,7 +13,7 @@ dependencies:
   eft:
     path: ..
   evicons: ^0.1.0
-  material_ui: ^1.13.0
+  material_ui: ^1.14.0
   path: ^1.9.1
 
 dev_dependencies:

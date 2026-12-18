@@ -16,6 +16,11 @@ import 'package:material_ui/material_ui.dart';
 /// height its parent bounds, whether or not the drawer is shown, so
 /// toggling the drawer never resizes it in a loose parent.
 class FileTreeSplit extends StatefulWidget {
+  /// Creates a split with [child] beside [drawer], when given.
+  ///
+  /// The drawer starts at [initialDrawerExtent] wide, never shrinks below
+  /// [minDrawerExtent], and never squeezes [child] below
+  /// [minChildExtent].
   const new({
     required this.child,
     this.drawer,
@@ -27,8 +32,13 @@ class FileTreeSplit extends StatefulWidget {
     super.key,
   });
 
+  /// Default starting width of the drawer, in logical pixels.
   static const double defaultDrawerExtent = 280;
+
+  /// Default narrowest width of [child], in logical pixels.
   static const double defaultMinChildExtent = 280;
+
+  /// Default narrowest width of [drawer], in logical pixels.
   static const double defaultMinDrawerExtent = 200;
 
   /// The narrowest width that holds [child] and [drawer] side by side at
@@ -39,12 +49,17 @@ class FileTreeSplit extends StatefulWidget {
   /// Shown to the right of [child]; hidden entirely when null.
   final Widget? drawer;
 
+  /// The main content, beside [drawer]; keeps its state as the drawer opens
+  /// and closes.
   final Widget child;
 
   /// Drawer width before the user drags the divider.
   final double initialDrawerExtent;
 
+  /// Narrowest width [child] is laid out at.
   final double minChildExtent;
+
+  /// Narrowest width [drawer] is laid out at.
   final double minDrawerExtent;
 
   /// Divider line color. Defaults to the theme's divider color.
